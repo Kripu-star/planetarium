@@ -32,9 +32,10 @@ nav{display:flex;gap:8px}
 .foot{position:fixed;left:0;right:0;bottom:0;pointer-events:none;display:flex;flex-direction:column}
 .foot>*{pointer-events:auto}
 #card{margin:0 16px 12px;width:min(440px,calc(100% - 32px));background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
-#card h2{margin:0 0 4px;font-size:22px;line-height:1.2;font-weight:600;padding-right:36px}
+#card h2{margin:0 0 4px;font-size:22px;line-height:1.2;font-weight:600;padding-right:76px}
 #card p{margin:0 0 12px}#card .look{color:var(--hot);margin-bottom:6px}
 #x{position:absolute;right:0;top:0;border:0;background:none;width:44px;padding:0;font-size:22px}
+#mini{position:absolute;right:42px;top:0;border:0;background:none;width:44px;padding:0;font-size:22px}.mini #cp,.mini #cl,.mini #tools{display:none}
 #card{position:relative}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .row .push{margin-left:auto}
@@ -73,6 +74,11 @@ dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 14px;margin:0;f
 #load{position:fixed;inset:0;display:grid;place-items:center;font-size:20px;pointer-events:none;padding:20px;text-align:center}
 @media(max-width:640px){header{padding:10px 14px 24px}nav{width:100%}nav{gap:6px}nav button{flex:1 1 auto;padding:0 5px;white-space:nowrap;font-size:15px}.three{grid-template-columns:3.9em minmax(0,1fr) 4.7em 4.7em;gap:6px}.three input,.three select{padding:0 7px}.deck{grid-template-columns:minmax(0,1fr);padding:10px 14px}.panel{top:auto;left:0;width:100%;max-height:78%;border-left:0;border-top:1px solid var(--line);border-radius:14px 14px 0 0}#compare{max-height:94%}#card{margin:0 14px 10px;width:auto;padding:12px 14px;max-height:calc(100dvh - 325px)}#card h2{font-size:20px}#card p{line-height:1.4;margin-bottom:8px}.domes{gap:10px}#sunline{font-size:14px}#ctl{flex-wrap:nowrap}#tourctl{gap:8px 10px}#ctl button{padding:0 10px;white-space:nowrap;flex:none}#ctl select{flex:1;padding:0 6px}}
 @media(max-height:560px){.panel{max-height:100%}#sunline{display:none}}
+@media(max-height:560px) and (min-width:641px){
+header{padding:8px 12px 18px;flex-wrap:nowrap}header>div{flex:1;display:flex;flex-wrap:wrap;gap:0 16px;align-items:baseline}h1{font-size:21px}#when{font-size:15px;padding:5px 0}nav{flex:none;gap:6px}
+nav button,.deck button,.deck select,#card .row button{min-height:36px;padding:0 11px;font-size:15px;white-space:nowrap}
+.deck{padding:7px 12px 4px}.tl{height:44px}#ticks{top:26px}
+#card{width:min(310px,44vw);margin:0 12px 8px;padding:10px 12px;font-size:15px;line-height:1.38;max-height:calc(100dvh - 132px)}#card h2{font-size:18px;padding-right:66px}#card p{margin-bottom:8px}#card .look{margin-bottom:4px}#x,#mini{width:36px;min-height:36px}#mini{right:34px}#card .row{gap:6px 8px}#metrow{margin-bottom:8px}#card input[type=checkbox]{width:18px;height:18px}}
 @media(max-width:899px){.falling #cp,.falling #tools{display:none}}
 @media(prefers-reduced-motion:reduce){#ring{animation:none}}
 </style>
@@ -87,7 +93,7 @@ dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 14px;margin:0;f
 </header>
 <div class="foot">
   <section id="card" aria-live="polite" hidden>
-    <button id="x" type="button" aria-label="Close">×</button>
+    <button id="mini" type="button" aria-label="Hide text" title="Hide text" aria-expanded="true">−</button><button id="x" type="button" aria-label="Close">×</button>
     <h2 id="ct"></h2><p class="look" id="cl"></p><p id="cp"></p>
     <div class="row" id="metrow" hidden><button id="metplay" type="button" aria-pressed="false">Play meteors</button><span class="fine" id="metnote"></span></div>
     <div id="tools"><div class="row"><button id="more" type="button" aria-expanded="false" aria-controls="data">Observing data</button><button id="zoom" type="button">Zoom in</button><button id="meas" type="button">Measure angle</button></div><p id="mres" hidden></p><div id="data" hidden><svg id="curve" role="img"></svg><p class="fine" id="curvecap"></p><dl id="dl"></dl><p id="ext"></p></div></div>
@@ -158,6 +164,6 @@ dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 14px;margin:0;f
 <script src="sky.js?v=3"></script>
 <script src="content.js?v=3"></script>
 <script src="audio.js?v=3"></script>
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

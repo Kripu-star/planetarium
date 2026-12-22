@@ -74,9 +74,9 @@ function render() {
   const w = innerWidth, h = innerHeight, r = Math.min(devicePixelRatio || 1, 2);
   if (cv.width !== Math.round(w * r) || cv.height !== Math.round(h * r)) { cv.width = Math.round(w * r); cv.height = Math.round(h * r); drawStrip(); }
   g.setTransform(r, 0, 0, r, 0, 0);
-  const deck = document.querySelector('.deck').getBoundingClientRect().top, top = document.querySelector('header').getBoundingClientRect().bottom - 20, bot = !$('card').hidden && w < 900 ? $('card').getBoundingClientRect().top : deck;
-  const free = Math.max(140, bot - top), size = Math.min(w, Math.max(free, h * .45));
-  opt = { ...S.on, dark: S.dark, focus, measure: anchor && focus && anchor !== focus && focus.k !== 'dir' ? [anchor, focus] : null, cx: w / 2, cy: top + free / 2, avoid: [...document.querySelectorAll('h1,#when,#sci:not([hidden]),nav,#card:not([hidden])')].map(e => { const b = e.getBoundingClientRect(); return [b.left - 6, b.top - 4, b.width + 12, b.height + 8]; }), scale: size / (4 * Math.tan(S.view.fov * D2R / 4)) };
+  const deck = document.querySelector('.deck').getBoundingClientRect().top, top = document.querySelector('header').getBoundingClientRect().bottom - 20, card = !$('card').hidden && $('card').getBoundingClientRect(), beside = h <= 560 && w > 640, bot = card && w < 900 && !beside ? card.top : deck;   // short windows: the sky sits beside the card, not above it
+  const free = Math.max(140, bot - top), left = card && beside ? card.right : 0, size = Math.min(w - left, Math.max(free, h * (beside ? .85 : .45)));
+  opt = { ...S.on, dark: S.dark, focus, measure: anchor && focus && anchor !== focus && focus.k !== 'dir' ? [anchor, focus] : null, cx: (w + left) / 2, cy: top + free / 2, avoid: [...document.querySelectorAll('h1,#when,#sci:not([hidden]),nav,#card:not([hidden])')].map(e => { const b = e.getBoundingClientRect(); return [b.left - 6, b.top - 4, b.width + 12, b.height + 8]; }), scale: size / (4 * Math.tan(S.view.fov * D2R / 4)) };
   hits = drawSky(g, w, h, scene, S.view, opt);
   if (S.on.sci) sci();
   const ring = $('ring'), v = focus && focus.k !== 'con' && focus.k !== 'dir' && where(focus, scene), p = v && (v[2] > -.01 || !S.on.ground) && opt.project(v);
@@ -396,7 +396,8 @@ $('tune').onchange = e => { Music.pick(e.target.value); if (!Music.on) music(tru
 $('vol').oninput = e => { Music.volume = e.target.value / 100; Music.level(.3); save(); };
 $('vname').onchange = e => { Voice.name = e.target.value; save(); if (tour) narrate(); else Voice.say('Hello. I will be your guide to the sky.', () => {}, () => {}); };
 if (Voice.can) speechSynthesis.addEventListener?.('voiceschanged', voices);
-addEventListener('pagehide', () => Voice.hush()); $('x').onclick = () => tour ? stopTour() : hideCard();
+addEventListener('pagehide', () => Voice.hush()); $('mini').onclick = () => { const s = $('card').classList.toggle('mini'); $('mini').textContent = s ? '+' : '−'; $('mini').setAttribute('aria-label', s ? 'Show text' : 'Hide text'); $('mini').title = s ? 'Show text' : 'Hide text'; $('mini').setAttribute('aria-expanded', !s); dirty = true; };
+$('x').onclick = () => tour ? stopTour() : hideCard();
 $('where').onclick = e => open('place', e.currentTarget); $('when').onclick = e => open('date', e.currentTarget);
 for (const b of document.querySelectorAll('[data-open]')) b.onclick = () => open(b.dataset.open, b);
 for (const b of document.querySelectorAll('.shut')) b.onclick = () => { shut(); opener?.focus(); };
