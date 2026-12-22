@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Any-night planetarium</title>
+<meta name="claude:search" content="An interactive planetarium and star map, in the spirit of Stellarium. Drag and zoom a realistic night sky for any place on Earth and any date from 3000 BC to AD 3000, take a guided tour of tonight's Moon, planets and constellations, zoom in on Jupiter's moons, Saturn's rings and all 110 Messier objects, read coordinates, airmass and altitude curves for observing, look up when things rise, find double stars, variable stars and meteor showers, and compare two places. Dark twilight look with a coral accent.">
+<meta name="description" content="A planetarium for any place on Earth and any night from 3000 BC to AD 3000, with a guided tour.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b2029'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%23ff9e80'/%3E%3Cellipse cx='16' cy='16' rx='13' ry='4' fill='none' stroke='%23f3ece0' stroke-width='2' transform='rotate(-20 16 16)'/%3E%3C/svg%3E">
+<style>
+@font-face{font-family:Jost;src:url(vendor/jost-latin-ext-wght-normal.woff2) format('woff2');font-weight:100 900;font-display:swap;unicode-range:U+0100-02FF,U+1E00-1EFF,U+20A0-20CF}
+@font-face{font-family:Jost;src:url(vendor/jost-latin-wght-normal.woff2) format('woff2');font-weight:100 900;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02C6,U+02DA,U+02DC,U+2000-206F,U+2122,U+2212}
+:root{color-scheme:dark;--panel:#0b2029;--raise:#15323d;--line:#2a4a55;--ink:#f3ece0;--soft:#afc7ca;--hot:#ff9e80}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#040d18;color:var(--ink);font:16px/1.5 Jost,Futura,"Century Gothic",sans-serif;overflow:hidden}
+[hidden]{display:none!important}
+#sky{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;outline-offset:-3px}
+#sky:active{cursor:grabbing}
+button,input,select{font:inherit;color:inherit}
+button,select,input:not([type=range],[type=checkbox],[type=radio]){min-height:44px;background:var(--raise);border:1px solid var(--line);border-radius:8px;padding:0 14px}
+button{cursor:pointer}button:hover,select:hover{border-color:var(--soft)}
+:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+.main{background:var(--hot);border-color:var(--hot);color:#2a0f06;font-weight:600}
+header{position:fixed;top:0;left:0;right:0;padding:12px 16px 28px;display:flex;gap:8px 16px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;pointer-events:none;background:linear-gradient(#040d18cc,#040d1800)}
+header>*{pointer-events:auto}
+h1{font-size:clamp(23px,3.4vw,34px);line-height:1.1;font-weight:500;margin:0;text-wrap:balance}
+h1 button,#when{all:unset;cursor:pointer;text-decoration:underline;text-decoration-color:var(--hot);text-decoration-thickness:2px;text-underline-offset:5px}
+h1 button:focus-visible,#when:focus-visible{outline:2px solid var(--hot);outline-offset:4px;border-radius:3px}
+#when{font-size:18px;padding:8px 0;font-variant-numeric:tabular-nums}
+nav{display:flex;gap:8px}
+.foot{position:fixed;left:0;right:0;bottom:0;pointer-events:none;display:flex;flex-direction:column}
+.foot>*{pointer-events:auto}
+#card{margin:0 16px 12px;width:min(440px,calc(100% - 32px));background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+#card h2{margin:0 0 4px;font-size:22px;line-height:1.2;font-weight:600;padding-right:36px}
+#card p{margin:0 0 12px}#card .look{color:var(--hot);margin-bottom:6px}
+#x{position:absolute;right:0;top:0;border:0;background:none;width:44px;padding:0;font-size:22px}
+#card{position:relative}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row .push{margin-left:auto}
+#steps{color:var(--soft);font-variant-numeric:tabular-nums}
+.deck{background:var(--panel);border-top:1px solid var(--line);padding:10px 16px 12px;display:grid;gap:6px 18px;grid-template-columns:auto minmax(0,1fr)}
+.tl{position:relative;height:50px}
+#strip{position:absolute;left:0;right:0;top:0;height:24px;border-radius:5px;width:100%}
+#time{position:absolute;inset:0 0 auto;width:100%;height:24px;margin:0;-webkit-appearance:none;appearance:none;background:none;cursor:ew-resize}
+#time::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:36px;border-radius:6px;background:var(--hot);border:2px solid #2a0f06}
+#time::-moz-range-thumb{width:9px;height:32px;border-radius:6px;background:var(--hot);border:2px solid #2a0f06}
+#ticks{position:absolute;left:0;right:0;top:29px;font-size:13px;color:var(--soft);font-variant-numeric:tabular-nums}
+#ticks span{position:absolute;transform:translateX(-50%)}#ticks span:first-child{transform:none}#ticks span:last-child{transform:translateX(-100%)}
+#sunline{grid-column:1/-1;margin:0;color:var(--soft);font-size:15px}
+.panel{position:fixed;right:0;top:0;bottom:0;width:min(400px,100%);background:var(--panel);border-left:1px solid var(--line);padding:18px;overflow:auto;z-index:5}
+.panel h2{margin:0 44px 10px 0;font-size:25px;line-height:1.15;font-weight:600}
+.panel h3{margin:22px 0 6px;font-size:18px;font-weight:600}.panel p{margin:0 0 12px}
+.panel .shut{position:absolute;right:10px;top:10px;border:0;background:none;width:44px;padding:0;font-size:24px}
+.panel label{display:block;color:var(--soft);font-size:15px}.panel input:not([type=checkbox],[type=radio]),.panel select{width:100%;margin-top:3px;color:var(--ink);font-size:16px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}.three{display:grid;grid-template-columns:4.6em minmax(0,1fr) 5.4em 5.4em;gap:8px;margin-bottom:12px}
+.list{display:grid;gap:4px;margin:10px 0;padding:0}
+.list button{text-align:left;padding:7px 12px;background:none;border-color:transparent;display:block;line-height:1.3}.list button:hover{background:var(--raise)}
+.list small,.fine{color:var(--soft);font-size:14px}
+.fine{margin:8px 0 0}.panel .chk{display:flex;gap:12px;align-items:center;min-height:44px;color:var(--ink);font-size:16px;cursor:pointer}
+input[type=checkbox],input[type=radio]{accent-color:var(--hot);width:20px;height:20px;flex:none;margin:0}
+#map{display:block;width:100%;background:#0f3a49;border-radius:6px;cursor:crosshair;margin-bottom:12px}
+#compare{width:min(900px,100%)}
+.domes{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:14px 0}.domes figure{margin:0}.domes canvas{width:100%;aspect-ratio:1;display:block}
+.domes figcaption{min-height:3em;line-height:1.35;margin-top:6px}
+.bar{height:14px;border-radius:7px;background:var(--raise);overflow:hidden;margin:6px 0 10px}.bar i{display:block;height:100%;background:var(--hot)}
+#verdict{font-size:20px;line-height:1.35}
+#ring{position:fixed;left:0;top:0;width:58px;height:58px;margin:-29px 0 0 -29px;border:2px solid var(--hot);border-radius:50%;pointer-events:none;animation:p 2s ease-in-out infinite}
+#card{max-height:calc(100vh - 250px);max-height:calc(100dvh - 250px);overflow:auto}#tools p{margin:10px 0}#curve{display:block;width:100%;height:120px;margin-top:12px}#curve text{font-size:13px;fill:var(--soft)}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 14px;margin:0;font-size:15px;font-variant-numeric:tabular-nums}dt{color:var(--soft)}dd{margin:0}a{color:var(--hot)}
+#sci{font-size:15px;margin:6px 0 0;font-variant-numeric:tabular-nums;color:var(--soft);max-width:34em}
+@keyframes p{50%{opacity:.35}}
+#load{position:fixed;inset:0;display:grid;place-items:center;font-size:20px;pointer-events:none;padding:20px;text-align:center}
+@media(max-width:640px){header{padding:10px 14px 24px}nav{width:100%}nav{gap:6px}nav button{flex:1 1 auto;padding:0 5px;white-space:nowrap;font-size:15px}.three{grid-template-columns:3.9em minmax(0,1fr) 4.7em 4.7em;gap:6px}.three input,.three select{padding:0 7px}.deck{grid-template-columns:minmax(0,1fr);padding:10px 14px}.panel{top:auto;left:0;width:100%;max-height:78%;border-left:0;border-top:1px solid var(--line);border-radius:14px 14px 0 0}#compare{max-height:94%}#card{margin:0 14px 10px;width:auto;padding:12px 14px;max-height:calc(100dvh - 325px)}#card h2{font-size:20px}#card p{line-height:1.4;margin-bottom:8px}.domes{gap:10px}#sunline{font-size:14px}#ctl{flex-wrap:nowrap}#tourctl{gap:8px 10px}#ctl button{padding:0 10px;white-space:nowrap;flex:none}#ctl select{flex:1;padding:0 6px}}
+@media(max-height:560px){.panel{max-height:100%}#sunline{display:none}}
+@media(prefers-reduced-motion:reduce){#ring{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="sky" tabindex="0" role="img" aria-label="Night sky. Drag to look around, scroll or pinch to zoom. Arrow keys turn the view, plus and minus zoom."></canvas>
+<div id="ring" hidden></div>
+<header>
+  <div><h1>The sky over <button id="where" type="button">…</button></h1><button id="when" type="button"></button><p id="sci" hidden></p></div>
+  <nav aria-label="Tools"><button type="button" data-open="find">Find</button><button type="button" data-open="compare">Compare places</button><button type="button" data-open="layers">View</button><button type="button" id="music" aria-pressed="false">Music off</button></nav>
+</header>
+<div class="foot">
+  <section id="card" aria-live="polite" hidden>
+    <button id="x" type="button" aria-label="Close">×</button>
+    <h2 id="ct"></h2><p class="look" id="cl"></p><p id="cp"></p>
+    <div id="tools"><div class="row"><button id="more" type="button" aria-expanded="false" aria-controls="data">Observing data</button><button id="zoom" type="button">Zoom in</button><button id="meas" type="button">Measure angle</button></div><p id="mres" hidden></p><div id="data" hidden><svg id="curve" role="img"></svg><p class="fine" id="curvecap"></p><dl id="dl"></dl><p id="ext"></p></div></div>
+    <div class="row" id="tourctl"><button id="prev" type="button">Back</button><button id="next" type="button" class="main">Next</button><span id="steps"></span><span class="row push"><label class="row"><input type="checkbox" id="voice">Voice</label><label class="row"><input type="checkbox" id="auto">Auto-play</label></span></div><p class="fine" id="vnote" hidden>No voice is available in this browser, so the tour is text only. Try Chrome, Edge or Safari.</p>
+  </section>
+  <div class="deck">
+    <p id="sunline"></p>
+    <div class="row" id="ctl"><button id="tour" type="button" class="main">Guided tour</button><button id="tonight" type="button">Tonight</button><button id="play" type="button" aria-label="Run time forward">Run</button><select id="speed" aria-label="Speed of time"><option value="1">Real time</option><option value="300">5 min / s</option><option value="1800" selected>30 min / s</option><option value="d">Night by night</option></select></div>
+    <div class="tl"><canvas id="strip"></canvas><input type="range" id="time" min="0" max="1440" step="1" aria-label="Time, from noon to the next noon"><div id="ticks"></div></div>
+  </div>
+</div>
+
+<aside class="panel" id="place" hidden aria-label="Choose a place"><button class="shut" type="button" aria-label="Close">×</button>
+  <h2>Where are you looking from?</h2>
+  <label for="cityq">City</label><input id="cityq" type="search" placeholder="Type a city or country" autocomplete="off"><div class="list" id="cities"></div>
+  <h3>Or click anywhere on Earth</h3>
+  <svg id="map" viewBox="0 0 360 180" role="img" aria-label="World map. Click to choose a place. The shaded half is in night."><path id="land" fill="#6f9a86"/><path id="shade" fill="#04121cb0"/><circle id="pin" r="4" fill="#ff9e80" stroke="#2a0f06"/></svg>
+  <div class="two"><label>Latitude (south is minus)<input id="lat" type="number" min="-90" max="90" step="0.01"></label><label>Longitude (west is minus)<input id="lon" type="number" min="-180" max="180" step="0.01"></label></div>
+  <button id="setll" type="button">Use these coordinates</button>
+  <p class="fine" style="margin-top:12px">The shaded half of the map is in darkness at the chosen moment. Away from the listed cities, clocks show local solar time.</p>
+</aside>
+
+<aside class="panel" id="date" hidden aria-label="Choose a date"><button class="shut" type="button" aria-label="Close">×</button>
+  <h2>Any night from 3000 BC to AD 3000</h2>
+  <div class="three"><label>Day<input id="dd" type="number" min="1" max="31"></label><label>Month<select id="dm"></select></label><label>Year<input id="dy" type="number" min="1" max="3000"></label><label>Era<select id="de"><option>AD</option><option>BC</option></select></label></div>
+  <div class="two"><label>Time (24-hour)<input id="dt" type="time"></label><button id="setd" type="button" class="main" style="align-self:end">Show this sky</button></div>
+  <p id="derr" role="alert" hidden></p>
+  <div class="two" id="jumps"></div>
+  <h3 id="shy">Meteor showers</h3><p class="fine">Choose one to jump to its best moment here. Less moonlight means more meteors.</p><div class="list" id="showers"></div>
+  <h3>Famous skies</h3><div class="list" id="famous"></div>
+  <h3>Can we really see the past and future?</h3>
+  <p>Yes, as a calculation. Planets follow known orbits and stars drift slowly, so their positions can be worked out both ways. Clouds, new comets and exploding stars can’t be predicted, so they are not shown.</p>
+  <p>This page stops at 3000 BC and AD 3000 because errors grow with distance from today. Checked against NASA’s Horizons service on 14 dates, everything is within 0.01° from 1800 to 2050. Planets are within 0.4° in 3000 BC and 0.1° in AD 3000. The Moon is about 1.5° out in 3000 BC and 0.6° out in AD 3000, mostly because nobody knows exactly how Earth’s spin has slowed or will slow.</p>
+  <p class="fine">Dates before 15 October 1582 use the Julian calendar, as historians do. Before 1900, clocks show local solar time.</p>
+</aside>
+
+<aside class="panel" id="find" hidden aria-label="Find an object"><button class="shut" type="button" aria-label="Close">×</button>
+  <h2>Find something in the sky</h2><label for="q">Star, planet, moon, constellation, meteor shower or Messier number</label><input id="q" type="search" placeholder="Try Orion, Neptune, Io or M13" autocomplete="off"><div class="row" style="margin-top:12px"><button type="button" data-chip="d">Double stars up now</button><button type="button" data-chip="v">Variable stars up now</button><button type="button" data-chip="m">Active meteor showers</button></div><div class="list" id="found"></div>
+</aside>
+
+<aside class="panel" id="layers" hidden aria-label="View options"><button class="shut" type="button" aria-label="Close">×</button>
+  <h2>What to show</h2><div id="checks"></div>
+  <label for="dark" style="margin-top:12px">How dark is your sky?</label><select id="dark"><option value="6.3">Dark countryside</option><option value="4.8">Suburb</option><option value="3.3">City</option></select>
+  <p class="fine" style="margin-top:8px">City light hides faint stars. Choose the one nearest to where you’ll stand.</p>
+  <p class="fine">Zooming in works like picking up binoculars, then a small telescope: fainter planets, moons and Messier objects appear. Stars stop at magnitude 6.3. Messier objects are drawn as soft round glows, not photographs.</p>
+  <h3>Sound</h3>
+  <label for="tune">Music</label><select id="tune"></select>
+  <label for="vol" style="margin-top:12px">Music volume</label><input id="vol" type="range" min="0" max="100" style="padding:0;accent-color:var(--hot);min-height:44px">
+  <label for="vname">Tour guide’s voice</label><select id="vname"></select>
+  <p class="fine" style="margin-top:8px">The music is original. This page composes it as it plays, so it never repeats exactly. Voices come from your browser and device.</p>
+  <h3>Sources</h3>
+  <p class="fine">Stars: Hipparcos, 6,944 stars to magnitude 6.3 plus six famous variables that can fade below it, with positions, motions and distances from the 2007 revision (van Leeuwen) and brightness from the 1997 catalogue. Moonlight: Krisciunas and Schaefer 1991. Airmass: Kasten and Young 1989, with 0.25 magnitudes lost per airmass. Spectral types: Bright Star Catalogue, or Hipparcos where that has none. Variables: General Catalogue of Variable Stars. Doubles: Washington Double Star Catalog. Meteor showers: International Meteor Organization 2026 calendar; radiants are drawn at their peak position, though they drift by up to a degree or so a day. Variable stars are drawn at a fixed average brightness, and their next dip or peak isn’t predicted. Star names, constellation figures, boundaries, Messier list and Milky Way outline: d3-celestial, © 2015 Olaf Frohn, BSD licence. Sun, Moon and planets: Astronomy Engine by Don Cross. Map: Natural Earth. The Sun and Moon are drawn larger than life until you zoom in. The hills are invented.</p>
+</aside>
+
+<aside class="panel" id="compare" hidden aria-label="Compare two places"><button class="shut" type="button" aria-label="Close">×</button>
+  <h2>Is the sky the same everywhere?</h2>
+  <div class="two"><label class="chk"><input type="radio" name="cm" value="local" checked>Same clock time in each place</label><label class="chk"><input type="radio" name="cm" value="now">Same instant worldwide</label></div>
+  <div class="domes"><figure><label for="ca">Place A</label><select id="ca"></select><canvas id="da" style="margin-top:12px"></canvas><figcaption id="ta"></figcaption></figure><figure><label for="cb">Place B</label><select id="cb"></select><canvas id="db" style="margin-top:12px"></canvas><figcaption id="tb"></figcaption></figure></div>
+  <p id="verdict"></p><div class="bar"><i id="vb"></i></div><p id="vd"></p>
+  <h3>Why it changes</h3>
+  <p><b>North or south</b> changes which stars you can ever see. Each degree you move tilts the whole sky by one degree. <b>East or west</b> changes only when you see them: two cities on the same latitude get almost the same sky a few hours apart. The Moon is the exception, because it moves about half a degree every hour.</p>
+  <p class="fine">Each circle is the whole sky as if you lay on your back: overhead in the middle, horizon at the edge, north at the top and east on the left.</p>
+</aside>
+<div id="load" role="status">Loading 6,950 stars…</div>
+<script src="vendor/astronomy.browser.min.js"></script>
+<script src="sky.js"></script>
+<script src="content.js"></script>
+<script src="audio.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
