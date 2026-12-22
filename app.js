@@ -65,10 +65,12 @@ function frame(now) {
     if (focus && focus.k !== 'dir' && !anim) { const v = where(focus, ensure()); if (altOf(v) > 1) S.view = fixView({ ...S.view, az: azOf(v), alt: altOf(v) }); }   // keep the chosen object centred
   }
   if (anim) { const k = clamp((now - anim.t) / anim.ms, 0, 1), e = k * k * (3 - 2 * k), a = anim.a, b = anim.b; S.view = { az: (a.az + e * (((b.az - a.az + 540) % 360) - 180) + 360) % 360, alt: lerp(a.alt, b.alt, e), fov: a.fov * Math.pow(b.fov / a.fov, e) }; if (k === 1) anim = null; dirty = true; }
-  if (!dirty) return; dirty = false; render();
+  if (dirty) { dirty = false; render(); }
+  if (mets) meteors(now);
 }
 function render() {
   if (ensure() !== shown) { shown = scene; if (focus && !tour && !$('card').hidden && mode) refresh(); if (!$('compare').hidden) compare(); if (!$('place').hidden) shade(); }
+  meteorRow();
   const w = innerWidth, h = innerHeight, r = Math.min(devicePixelRatio || 1, 2);
   if (cv.width !== Math.round(w * r) || cv.height !== Math.round(h * r)) { cv.width = Math.round(w * r); cv.height = Math.round(h * r); drawStrip(); }
   g.setTransform(r, 0, 0, r, 0, 0);
@@ -133,6 +135,38 @@ function showerWords(o) {
   let t = `${on ? 'Active now' : 'Not active now'}: it ${q.t}, on ${dateText(q.p, S.place)}. Meteors can appear anywhere, but their paths trace back to this point. Under perfect conditions the peak brings about ${o.zhr} an hour`;
   t += !on ? '.' : Math.abs(q.d) > 1 ? ', but expect far fewer this far from it.' : !dark ? ', but the sky is too bright now.' : n <= 0 ? ', but this point is below the horizon now.' : `. Here and now, expect ${n < 1 ? 'fewer than one' : 'about ' + Math.round(n)} an hour${scene.moonI > .001 ? ' because of moonlight' : ''}.`;
   return t + (o.src ? ` The dust comes from ${o.src}.` : '');
+}
+/* sped-up meteors: each starts at a random spot and runs directly away from the radiant */
+let mets = null;
+const canFall = o => o && o.k === 'shower' && !$('card').hidden && scene.showers.includes(o) && scene.glow < -6 && altOf(where(o, scene)) > 0;
+function meteorRow() {                          // the button, shown only when this shower could really be seen
+  const ok = canFall(focus); if (mets && (!ok || mets.o !== focus)) stopMeteors();
+  $('metrow').hidden = !ok; if (!ok) return; const n = rateNow(focus), near = Math.abs(peakText(focus).d) <= 1;
+  const t = !mets ? '' : `Sped up and brightened. Real rate here: ${!near ? 'far lower' : n < 1 ? 'under one an hour' : `about ${Math.round(n)} an hour`}.`; if ($('metnote').textContent !== t) $('metnote').textContent = t;
+}
+function playMeteors() { mets = { o: focus, list: [], next: 0 }; document.body.classList.add('falling'); $('metplay').textContent = 'Stop meteors'; $('metplay').setAttribute('aria-pressed', true); dirty = true; }
+function stopMeteors() { mets = null; document.body.classList.remove('falling'); const c = $('mets'); c.getContext('2d').clearRect(0, 0, c.width, c.height); $('metplay').textContent = 'Play meteors'; $('metplay').setAttribute('aria-pressed', false); dirty = true; }
+const along = (m, d) => [0, 1, 2].map(i => m.R[i] * Math.cos(d) + m.n[i] * Math.sin(d));   // point d radians from the radiant
+function newMeteor(o, now) {
+  const R = where(o, scene), side = unit(Math.abs(R[2]) < .9 ? [R[1], -R[0], 0] : [0, R[2], -R[1]]), up = [R[1] * side[2] - R[2] * side[1], R[2] * side[0] - R[0] * side[2], R[0] * side[1] - R[1] * side[0]];
+  for (let k = 0; k < 40; k++) {
+    const a = Math.random() * 2 * Math.PI, d = (9 + Math.random() * 55) * D2R, m = { R, n: [0, 1, 2].map(i => side[i] * Math.cos(a) + up[i] * Math.sin(a)), d, t: now };
+    m.life = 550 + Math.random() * 500; m.w = Math.max(.012, o.kms / 90 * Math.sin(d)) * 1.3 / 1000;   // radians per ms: shorter near the radiant, as in the real sky, but all are drawn a little long so they show up
+    m.b = .6 + .4 * Math.random(); const e = along(m, d + m.w * m.life), q = opt.project(along(m, d + m.w * m.life / 2));
+    if (along(m, d)[2] < .1 || e[2] < .1 || !q || q[0] < 20 || q[0] > innerWidth - 20 || q[1] < 20 || q[1] > opt.cy * 2 || opt.avoid.some(b => q[0] > b[0] && q[0] < b[0] + b[2] && q[1] > b[1] && q[1] < b[1] + b[3])) continue;
+    return m;
+  }
+}
+function meteors(now) {
+  const c = $('mets'), x = c.getContext('2d'); if (c.width !== cv.width || c.height !== cv.height) { c.width = cv.width; c.height = cv.height; }
+  const r = Math.min(devicePixelRatio || 1, 2); x.setTransform(r, 0, 0, r, 0, 0); x.clearRect(0, 0, innerWidth, innerHeight);
+  if (now >= mets.next && !anim) { const m = newMeteor(mets.o, now); if (m) mets.list.push(m); mets.next = now + 150 + Math.random() * 650; }
+  mets.list = mets.list.filter(m => now - m.t < m.life + 350); x.lineCap = 'butt';
+  for (const m of mets.list) {
+    const t = now - m.t, head = m.d + m.w * Math.min(t, m.life), tail = Math.max(m.d, m.d + m.w * (t - 700)), fade = m.b * Math.min(1, t / 80) * (t > m.life ? 1 - (t - m.life) / 350 : 1); let p = opt.project(along(m, tail));
+    for (let i = 1; i <= 14; i++) { const q = opt.project(along(m, tail + (head - tail) * i / 14)); if (p && q) { x.strokeStyle = `rgba(${200 + i * 3},${232 + i},${235 + i},${fade * Math.pow(i / 14, 1.1)})`; x.lineWidth = (.8 + 2.8 * i / 14) * (.6 + .6 * m.b); x.beginPath(); x.moveTo(p[0], p[1]); x.lineTo(q[0], q[1]); x.stroke(); } p = q; }
+    if (p && t < m.life) { const s = 7 * m.b, f = x.createRadialGradient(p[0], p[1], 0, p[0], p[1], s); f.addColorStop(0, `rgba(255,255,245,${fade})`); f.addColorStop(1, 'rgba(180,235,225,0)'); x.fillStyle = f; x.fillRect(p[0] - s, p[1] - s, 2 * s, 2 * s); }
+  }
 }
 function showerNight(o, around) {               // darkest, highest moment close to the peak
   let best = around, bs = -9; for (let i = -42; i <= 42; i++) { const u = around + i / 72; if (sunAltAt(u, S.place) > -12) continue; const h = altOf(rot(Astronomy.Rotation_EQJ_HOR(Astronomy.MakeTime(u), new Astronomy.Observer(S.place.lat, S.place.lon, 0)).rot, o.v)), sc = Math.sin(h * D2R) - Math.abs(i) / 72 * .6; if (h > 0 && sc > bs) { bs = sc; best = u; } } return { ut: best, ok: bs > -9 };
@@ -382,6 +416,7 @@ $('checks').innerHTML = LAYERS.map(l => `<label class="chk"><input type="checkbo
 $('checks').onchange = e => { S.on[e.target.id.slice(2)] = e.target.checked; S.view = fixView(S.view); dirty = true; $('sci').hidden = !S.on.sci; save(); };
 $('more').onclick = () => { const s = $('data').hidden; $('data').hidden = !s; $('more').setAttribute('aria-expanded', s); $('more').textContent = s ? 'Hide data' : 'Observing data'; refresh(); dirty = true; };
 $('zoom').onclick = () => { const f = zoomFov(focus), inn = S.view.fov > f * 1.3; lookAt(focus, inn ? f : 60); $('zoom').textContent = inn ? 'Zoom out' : 'Zoom in'; };
+$('metplay').onclick = () => mets ? stopMeteors() : playMeteors();
 $('meas').onclick = () => { anchor = anchor === focus ? null : focus; refresh(); dirty = true; };
 $('dark').onchange = e => { S.dark = +e.target.value; if (mode) refresh(); dirty = true; save(); };
 $('ca').onchange = e => { const p = PLACES.find(p => p.name === e.target.value); if (p) { setPlace(p); render(); } }; $('cb').onchange = e => { S.other = e.target.value; save(); compare(); };

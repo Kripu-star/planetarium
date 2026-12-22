@@ -9,7 +9,7 @@ Built with [Claude](https://claude.com/claude-code), Anthropic's AI.
 ## What it does
 
 - Guided tour of tonight's sky, written from what is actually up, with an optional voiceover
-- Stars, planets, Jupiter's moons, all 110 Messier objects and 19 meteor showers
+- Stars, planets, Jupiter's moons, all 110 Messier objects and 19 meteor showers, with a sped-up meteor animation
 - Solar and lunar eclipses, moonlight, twilight and dimming near the horizon
 - Coordinates, airmass and altitude curves for observers
 - Side-by-side comparison of the sky from two places
